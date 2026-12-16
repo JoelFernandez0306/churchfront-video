@@ -1,3 +1,4 @@
+import Foundation
 import XCTest
 @testable import CueATEM
 
@@ -86,8 +87,27 @@ final class OBSTests: XCTestCase {
         p.standardError = FileHandle.nullDevice
         try p.run()
         addTeardownBlock { p.terminate() }
-        Thread.sleep(forTimeInterval: 0.8)
+        // python3 can take seconds to start on a fresh machine (the first run of the test that
+        // uses it failed after a fixed 0.8 s wait), so wait until the port answers instead.
+        let end = Date().addingTimeInterval(15)
+        while Date() < end, !Self.listening(port) { Thread.sleep(forTimeInterval: 0.1) }
+        guard Self.listening(port) else { throw NSError(domain: "OBSTests", code: 1, userInfo: [NSLocalizedDescriptionKey: "fake_obs.py didn't start within 15 seconds"]) }
         return (p, port)
+    }
+
+    /// True when something on 127.0.0.1 accepts a connection on the port.
+    private static func listening(_ port: UInt16) -> Bool {
+        let fd = socket(AF_INET, SOCK_STREAM, 0)
+        guard fd >= 0 else { return false }
+        defer { close(fd) }
+        var addr = sockaddr_in()
+        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        addr.sin_family = sa_family_t(AF_INET)
+        addr.sin_port = port.bigEndian
+        addr.sin_addr.s_addr = inet_addr("127.0.0.1")
+        return withUnsafePointer(to: &addr) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) == 0 }
+        }
     }
 
     /// The scenes fake_obs.py has, top to bottom, get numbers 1 to 7.
