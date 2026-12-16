@@ -31,6 +31,14 @@ executable is still `CueVideo` and the bundle ID is still `com.churchfront.cuevi
 the Swift package, targets and folders keep their CueVideo names, so existing setups,
 permissions and scripts keep working.
 
+## Runs in the background
+
+Closing the window doesn't quit Churchfront Video. It keeps running, connected to the
+switcher (ATEM or OBS), the cameras, Claude and any button panels. A camera icon in the
+menu bar shows whether the switcher is connected, recording and streaming, and opens the
+window again (clicking the Dock icon does too). Turn on **Open at Login** in that menu so
+it starts with the Mac. To stop it, use Quit in that menu or press Command-Q.
+
 ## Setup file
 
 Everything set up in the app is saved as plain JSON in
