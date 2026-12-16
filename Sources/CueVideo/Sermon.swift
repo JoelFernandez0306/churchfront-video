@@ -16,6 +16,12 @@ struct SermonRecord: Codable, Identifiable, Equatable {
     /// Where it was uploaded, filled in by the upload step.
     var youtubeID: String?
     var note: String?
+    /// The file OBS saved when the recording stopped after the sermon (on the OBS computer).
+    var afterFile: String?
+    /// The whole service joined into one file, on this Mac (in the recordings folder).
+    var fullFile: String?
+    /// Why the full-service file couldn't be made, if it couldn't.
+    var joinProblem: String?
 
     var minutes: Int { Int(((ended ?? Date()).timeIntervalSince(started) / 60).rounded()) }
 }
@@ -34,6 +40,9 @@ final class SermonDesk: ObservableObject {
     @Published private(set) var history: [SermonRecord] = []
     /// A Start or End is waiting on OBS.
     @Published private(set) var busy = false
+    /// Joining the service into one file is running.
+    @Published private(set) var joining = false
+    private var wasRecording = false
 
     private var atem: ATEMClient { Booth.shared.atem }
     private var watch: AnyCancellable?
@@ -124,11 +133,70 @@ final class SermonDesk: ObservableObject {
             waitingForFile = false
             current?.file = s.recordFile
         }
+        let stopped = wasRecording && !s.recording
+        wasRecording = s.recording
         if current != nil, !s.recording, !busy {
             if current?.file == nil, !s.recordSaved.isEmpty { current?.file = s.recordSaved }
             current?.note = "The recording was stopped before End sermon."
             finish()
         }
+        // The service is over: join its files into one, keeping the sermon's own file.
+        if stopped, !s.recordSaved.isEmpty, var last = history.first, last.fullFile == nil, last.afterFile == nil,
+           let ended = last.ended, Date().timeIntervalSince(ended) < 8 * 3600 {
+            last.afterFile = s.recordSaved
+            history[0] = last
+            save()
+            joinService()
+        }
+    }
+
+    /// Joins the last sermon's service into one file: the part before the sermon, the sermon
+    /// and the part after. Runs on its own after the recording stops; can be run again.
+    func joinService(_ done: @escaping (String?) -> Void = { _ in }) {
+        guard !joining else { done("Already joining."); return }
+        guard let last = history.first, let sermon = last.file else { done("No recorded sermon to join."); return }
+        let folder = Booth.shared.store.config.recordingsFolder
+        guard !folder.isEmpty else {
+            note(last.id, problem: "Set the recordings folder (Setup file: recordingsFolder) to join the service into one file.")
+            done("Set recordingsFolder first: where this Mac sees OBS's recordings."); return
+        }
+        joining = true
+        let id = last.id, after = last.afterFile
+        Task {
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
+            let sermonName = ServiceJoin.fileName(sermon)
+            let parts = ServiceJoin.parts(sermon: sermonName, after: after.map(ServiceJoin.fileName), in: names)
+            let urls = parts.compactMap { ServiceJoin.localURL($0, folder: folder) }
+            var problem: String?
+            var made: String?
+            if !names.contains(sermonName) {
+                problem = "\(sermonName) isn't in \(folder). Is the OBS computer's recordings folder shared and connected?"
+            } else if parts.count < 2 {
+                problem = "Only the sermon's file was found, so there's nothing to join."
+            } else if !(await ServiceJoin.waitUntilWritten(urls)) {
+                problem = "The recording files were still being written after two minutes. Try again later."
+            } else {
+                let outName = ServiceJoin.outputName(sermon: sermonName, taken: Set(names))
+                let out = URL(fileURLWithPath: folder, isDirectory: true).appendingPathComponent(outName)
+                problem = await ServiceJoin.join(urls, to: out)
+                if problem == nil { made = out.path }
+            }
+            await MainActor.run {
+                self.joining = false
+                if let i = self.history.firstIndex(where: { $0.id == id }) {
+                    self.history[i].fullFile = made ?? self.history[i].fullFile
+                    self.history[i].joinProblem = problem
+                    self.save()
+                }
+                done(problem)
+            }
+        }
+    }
+
+    private func note(_ id: UUID, problem: String) {
+        guard let i = history.firstIndex(where: { $0.id == id }) else { return }
+        history[i].joinProblem = problem
+        save()
     }
 
     private func finish() {
@@ -158,6 +226,8 @@ final class SermonDesk: ObservableObject {
             if let f = r.file { o["file"] = f }
             if let y = r.youtubeID { o["youtube"] = "https://youtu.be/\(y)" }
             if let n = r.note { o["note"] = n }
+            if let f = r.fullFile { o["full_service_file"] = f }
+            if let p = r.joinProblem { o["full_service_problem"] = p }
             return o
         }
         var out: [String: Any] = ["next_title": title, "next_preacher": preacher, "recording": atem.state.recording,

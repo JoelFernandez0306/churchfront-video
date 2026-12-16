@@ -118,6 +118,21 @@ struct SetupTab: View {
             }
             if OBSProtocol.isOBS(host) {
                 labeled("OBS password") { OBSPasswordRow() }
+                labeled("Recordings folder") {
+                    Text(store.config.recordingsFolder.isEmpty ? "Not set" : store.config.recordingsFolder)
+                        .font(.sans(13)).foregroundStyle(store.config.recordingsFolder.isEmpty ? T.inkSubtle : T.ink)
+                        .lineLimit(1).truncationMode(.middle).frame(maxWidth: 320, alignment: .leading)
+                    Button("Choose…") {
+                        let panel = NSOpenPanel()
+                        panel.canChooseDirectories = true
+                        panel.canChooseFiles = false
+                        panel.prompt = "Use This Folder"
+                        panel.message = "Choose OBS's recordings folder, shared from the OBS computer."
+                        if panel.runModal() == .OK, let url = panel.url { store.update { $0.recordingsFolder = url.path } }
+                    }
+                    .buttonStyle(CueButton(kind: .secondary))
+                    .help("Where this Mac sees OBS's recordings, so each service is joined into one full-service file after the sermon.")
+                }
             }
             if atem.state.meCount > 1 {
                 labeled("The operator runs") {
