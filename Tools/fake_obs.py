@@ -2,13 +2,16 @@
 """A pretend OBS Studio WebSocket server (obs-websocket 5), for testing Churchfront Video
 with OBS as the switcher, with no OBS installed.
 
-    python3 Tools/fake_obs.py [port] [--password PASSWORD] [--studio] [--host ADDRESS]
+    python3 Tools/fake_obs.py [port] [--password PASSWORD] [--studio] [--no-split] [--host ADDRESS]
 
 Then set the switcher address in Setup to obs://127.0.0.1 (add :port if not 4455) and,
 with --password, save the same password under it. Speaks enough of obs-websocket 5 to
 log in (with or without a password), list scenes, switch preview and program (with or
 without studio mode), run transitions, and start and stop streaming and recording. Prints
-every request. Listens on 127.0.0.1 unless --host says otherwise. Standard library only.
+every request. Recordings can be split into a new file (as with OBS's Automatic File
+Splitting set to split manually); --no-split answers as an OBS with splitting turned off.
+File names are made up and nothing is written. Listens on 127.0.0.1 unless --host says
+otherwise. Standard library only.
 """
 import base64, hashlib, json, os, socket, struct, sys, threading, time
 
@@ -34,6 +37,13 @@ class OBS:
         self.transition = "Fade"
         self.streaming = False
         self.recording = False
+        self.file_number = 0
+        self.file = None
+
+    def new_file(self):
+        self.file_number += 1
+        self.file = "C:\\Users\\Booth\\Videos\\2026-12-20 10-%02d-00.mp4" % self.file_number
+        return self.file
 
     def scene_list(self):
         n = len(SCENES)
@@ -115,10 +125,23 @@ class OBS:
                     self.broadcast("StreamStateChanged", {"outputActive": on, "outputState": "OBS_WEBSOCKET_OUTPUT_%s" % ("STARTED" if on else "STOPPED")})
                 else:
                     if self.recording == on:
-                        return False, 500, "Record is %s." % ("already active" if on else "not active"), None
+                        return False, 500 if on else 501, "Record is %s." % ("already active" if on else "not active"), None
                     self.recording = on
+                    if on:
+                        self.new_file()
                     self.broadcast("RecordStateChanged", {"outputActive": on, "outputState": "OBS_WEBSOCKET_OUTPUT_%s" % ("STARTED" if on else "STOPPED"),
-                                                          "outputPath": None if on else "/tmp/fake-obs-recording.mp4"})
+                                                          "outputPath": None if on else self.file})
+                return True, 100, None, None
+            if rtype == "SplitRecordFile":
+                if not self.recording:
+                    return False, 501, "The record output is not running.", None
+                if "--no-split" in args:
+                    return False, 403, "The record output does not have file splitting enabled.", None
+                self.broadcast("RecordFileChanged", {"newOutputPath": self.new_file()})
+                return True, 100, None, None
+            if rtype == "CreateRecordChapter":
+                if not self.recording:
+                    return False, 501, "The record output is not running.", None
                 return True, 100, None, None
             if rtype == "GetStreamStatus":
                 return True, 100, None, {"outputActive": self.streaming, "outputReconnecting": False}

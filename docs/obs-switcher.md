@@ -29,3 +29,20 @@ How to test:
 
 Not verified yet: a real OBS Studio install, and the Windows firewall on the OBS PC (it must
 allow port 4455 from the Mac).
+
+## Sermon buttons
+
+Start sermon and End sermon split OBS's recording (obs-websocket `SplitRecordFile`) so the
+sermon is its own file. OBS reports each new file with the `RecordFileChanged` event, and
+the finished file in `RecordStateChanged` when recording stops. Code: `Sources/CueVideo/Sermon.swift`
+(the sermon list and buttons), `SermonButton` in `ContentView.swift`, the `start_sermon`,
+`end_sermon`, `set_sermon_details` and `sermon_status` tools, and `split`/`chapter` in `OBS.swift`.
+
+How to test:
+
+1. `python3 Tools/fake_obs.py`, connect to `obs://127.0.0.1`, open the Sermon button, type a
+   title, press Start sermon (recording starts and the fake prints `SplitRecordFile`), then
+   End sermon. `sermons.json` lists it with a file name like `2026-12-20 10-02-00.mp4`.
+2. `python3 Tools/fake_obs.py --no-split`: Start sermon explains which OBS setting to turn on.
+3. From the command line, as Companion would:
+   `curl -X POST http://127.0.0.1:9911/call -H "x-cuevideo-token: $(cat ~/Library/Application\ Support/CueVideo/control-token)" -d '{"name":"start_sermon"}'`

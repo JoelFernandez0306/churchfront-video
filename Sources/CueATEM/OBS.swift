@@ -128,7 +128,8 @@ final class OBSLink {
     /// The program scene before Fade to Black, to fade back to.
     private var beforeBlack: String?
     private var nextRequest = 0
-    private var pending: [String: ([String: Any]?) -> Void] = [:]
+    /// Waiting requests, by id: each gets OBS's whole answer (requestStatus and responseData).
+    private var pending: [String: ([String: Any]) -> Void] = [:]
 
     private static let numbersKey = "obsSceneNumbers"
     private var numbers: [String: Int] {
@@ -156,7 +157,7 @@ final class OBSLink {
             self.task?.cancel(with: .goingAway, reason: nil); self.task = nil
             self.session?.invalidateAndCancel(); self.session = nil
             self.identified = false
-            self.pending.removeAll()
+            self.failPending()
         }
     }
 
@@ -165,7 +166,7 @@ final class OBSLink {
         task?.cancel(with: .goingAway, reason: nil)
         identified = false
         awaitingAuth = false
-        pending.removeAll()
+        failPending()
         var c = URLComponents()
         c.scheme = "ws"; c.host = host; c.port = Int(port)
         guard let url = c.url else { client?.obsLink(self, .offline("That isn't an OBS address")); return }
@@ -189,7 +190,7 @@ final class OBSLink {
         guard !stopped else { return }
         task?.cancel(with: .goingAway, reason: nil); task = nil
         identified = false
-        pending.removeAll()
+        failPending()
         client?.obsLink(self, .offline(why))
         let wait = retryDelay
         retryDelay = min(10, retryDelay * 2)
@@ -197,6 +198,13 @@ final class OBSLink {
             guard let self, !self.stopped, self.task == nil else { return }
             self.open()
         }
+    }
+
+    /// Answers every waiting request with nothing, so whoever waits hears OBS is gone.
+    private func failPending() {
+        let waiting = pending
+        pending.removeAll()
+        for done in waiting.values { done([:]) }
     }
 
     private func startPings() {
@@ -259,8 +267,7 @@ final class OBSLink {
         case 5: event(d)
         case 7:
             guard let id = d["requestId"] as? String, let done = pending.removeValue(forKey: id) else { return }
-            let ok = ((d["requestStatus"] as? [String: Any])?["result"] as? Bool) ?? false
-            done(ok ? ((d["responseData"] as? [String: Any]) ?? [:]) : nil)
+            done(d)
         case 9:
             guard let id = d["requestId"] as? String, let done = pending.removeValue(forKey: id) else { return }
             done(d)
@@ -355,7 +362,15 @@ final class OBSLink {
             client?.obsUpdate(self) { $0.streamStatus = active ? 4 : (starting ? 2 : 0) }
         case "RecordStateChanged":
             let active = (e["outputActive"] as? Bool) ?? false
-            client?.obsUpdate(self) { $0.recordStatus = active ? 1 : 0 }
+            let saved = (e["outputPath"] as? String).flatMap { $0.count <= 4096 ? $0 : nil }
+            client?.obsUpdate(self) { s in
+                s.recordStatus = active ? 1 : 0
+                if !active, let saved, !saved.isEmpty { s.recordSaved = saved; s.recordFile = "" }
+            }
+        case "RecordFileChanged":
+            if let path = e["newOutputPath"] as? String, path.count <= 4096 {
+                client?.obsUpdate(self) { $0.recordFile = path }
+            }
         case "ExitStarted":
             retry("OBS is closing")
         default: break
@@ -412,7 +427,17 @@ final class OBSLink {
     // MARK: Requests
 
     private func request(_ type: String, _ data: [String: Any] = [:], _ done: (([String: Any]?) -> Void)? = nil) {
-        guard identified else { done?(nil); return }
+        guard let done else { requestFull(type, data, nil); return }
+        requestFull(type, data) { d in
+            let ok = ((d["requestStatus"] as? [String: Any])?["result"] as? Bool) ?? false
+            done(ok ? ((d["responseData"] as? [String: Any]) ?? [:]) : nil)
+        }
+    }
+
+    /// A request whose answer comes back whole, with OBS's reason when it fails. An empty
+    /// answer means OBS isn't connected.
+    private func requestFull(_ type: String, _ data: [String: Any], _ done: (([String: Any]) -> Void)?) {
+        guard identified else { done?([:]); return }
         nextRequest += 1
         let id = "cv\(nextRequest)"
         if let done { pending[id] = done }
@@ -491,6 +516,31 @@ final class OBSLink {
             // Keys, DSKs, aux, macros, transition style and rate: OBS has none of these here.
             return false
         }
+    }
+
+    /// Ends the recording file and starts the next (obs-websocket 5.5, OBS 30.2 or later, with
+    /// Settings > Output > Recording > Automatic File Splitting on). Calls back with nil when
+    /// done, or what went wrong.
+    func split(_ done: @escaping (String?) -> Void) {
+        guard identified else { done("OBS isn't connected."); return }
+        requestFull("SplitRecordFile", [:]) { d in
+            let status = d["requestStatus"] as? [String: Any]
+            if (status?["result"] as? Bool) == true { done(nil); return }
+            let code = status?["code"] as? Int ?? 0
+            let comment = (status?["comment"] as? String).map { String($0.prefix(300)) } ?? ""
+            switch code {
+            case 204: done("This OBS can't split recordings. Update OBS to 30.2 or later.")
+            case 501: done("OBS isn't recording.")
+            case 0: done("OBS didn't answer.")
+            default:
+                done("OBS couldn't split the recording\(comment.isEmpty ? "" : ": \(comment)"). In OBS, turn on Settings > Output > Recording > Automatic File Splitting (split manually).")
+            }
+        }
+    }
+
+    func chapter(_ name: String) {
+        guard identified else { return }
+        request("CreateRecordChapter", ["chapterName": String(name.prefix(200))])
     }
 
     /// Next to Live with the given transition. In studio mode OBS swaps its own preview and

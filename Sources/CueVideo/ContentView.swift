@@ -68,6 +68,7 @@ struct TopBar: View {
             }
             Spacer(minLength: T.s2)
             TopMonitors()
+            if atem.isOBS { SermonButton() }
             if atem.state.hasRecording {
                 StatusButton(title: atem.state.recording ? "Recording" : "Record", on: atem.state.recording, color: T.program) {
                     atem.setRecording(!atem.state.recording)
@@ -165,6 +166,41 @@ struct TopMonitors: View {
         }
         .buttonStyle(.plain)
         .help(help)
+    }
+}
+
+/// Start sermon and End sermon (OBS only). The popover takes the title and preacher before
+/// the service. A button panel can press the same buttons through ControlServer.
+struct SermonButton: View {
+    @ObservedObject private var desk = SermonDesk.shared
+    @State private var open = false
+    @State private var problem: String?
+
+    var body: some View {
+        StatusButton(title: desk.inSermon ? "End sermon" : "Sermon", on: desk.inSermon, color: T.program) { open = true }
+            .help("Start sermon splits OBS's recording so the sermon is its own file; End sermon finishes it.")
+            .popover(isPresented: $open, arrowEdge: .bottom) {
+                VStack(alignment: .leading, spacing: T.s2) {
+                    Text("Sermon").font(.sans(14, .bold))
+                    TextField("Title", text: $desk.title).textFieldStyle(CueFieldStyle()).frame(width: 280)
+                    TextField("Preacher", text: $desk.preacher).textFieldStyle(CueFieldStyle()).frame(width: 280)
+                    HStack {
+                        if desk.inSermon {
+                            Button("End sermon") { desk.end { problem = $0; if $0 == nil { open = false } } }
+                                .buttonStyle(CueButton(kind: .danger))
+                        } else {
+                            Button("Start sermon") { desk.start { problem = $0; if $0 == nil { open = false } } }
+                                .buttonStyle(CueButton(kind: .primary))
+                        }
+                        if desk.busy { ProgressView().controlSize(.small) }
+                    }
+                    if let problem { Text(problem).font(.sans(12)).foregroundStyle(T.warning).frame(width: 280, alignment: .leading) }
+                    if let last = desk.history.first {
+                        Text("Last: \(last.title.isEmpty ? "Untitled" : last.title), \(last.minutes) min").font(.sans(12)).foregroundStyle(T.inkMuted)
+                    }
+                }
+                .padding(T.s3)
+            }
     }
 }
 

@@ -54,6 +54,10 @@ enum ControlTools {
         tool("set_key_button", "Turn one of the volunteer key buttons (such as Lower thirds) on or off. Leave out on to toggle.",
              ["button": str("The button's label, such as Lower thirds."), "on": bool("true to put it on air, false to take it off.")], required: ["button"]),
         tool("set_recording", "Start or stop the switcher's recording.", ["on": bool("true to record.")], required: ["on"]),
+        tool("start_sermon", "Mark the start of the sermon (OBS only). Splits OBS's recording so the sermon starts its own file, starting the recording first if needed. Uses the title and preacher set with set_sermon_details. Meant for a Start sermon button on a button panel."),
+        tool("end_sermon", "Mark the end of the sermon (OBS only). Splits OBS's recording again, so the sermon's file is finished and saved in the sermon list."),
+        tool("set_sermon_details", "Set the title and preacher for the next sermon, before the service.", ["title": str("Sermon title."), "preacher": str("Who is preaching.")]),
+        tool("sermon_status", "The next sermon's title and preacher, the sermon being recorded (if any), and recent sermons with their files on the OBS computer."),
         tool("set_streaming", "Start or stop the switcher's stream.", ["on": bool("true to stream.")], required: ["on"]),
 
         // Cameras
@@ -196,6 +200,16 @@ enum ControlTools {
             // Never guess: a call without a clear true or false must not stop the recording.
             guard let on = a["on"] as? Bool else { throw fail("Give on as true (record) or false (stop). Nothing was changed.") }
             atem.setRecording(on); done(ok("Recording \(on ? "started" : "stopped")"))
+        case "start_sermon":
+            SermonDesk.shared.start { err in done(err.map { ["error": $0] as [String: Any] } ?? ok("Sermon started", SermonDesk.shared.status())) }
+        case "end_sermon":
+            SermonDesk.shared.end { err in done(err.map { ["error": $0] as [String: Any] } ?? ok("Sermon ended", SermonDesk.shared.status())) }
+        case "set_sermon_details":
+            let desk = SermonDesk.shared
+            if let t = a["title"] as? String { desk.title = String(t.prefix(200)) }
+            if let p = a["preacher"] as? String { desk.preacher = String(p.prefix(100)) }
+            done(ok("Sermon details saved", desk.status()))
+        case "sermon_status": done(SermonDesk.shared.status())
         case "set_streaming":
             guard s.hasStreaming else { throw fail("This switcher doesn't stream.") }
             guard let on = a["on"] as? Bool else { throw fail("Give on as true (stream) or false (stop). Nothing was changed.") }

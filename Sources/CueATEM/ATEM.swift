@@ -58,6 +58,10 @@ public struct ATEMState: Equatable {
     public var recordStatus = 0
     /// Only switchers with a built-in encoder or recorder report these.
     public var hasStreaming = false
+    /// OBS only: the file the recording is writing to now, once OBS has said (after a split),
+    /// and the last file it finished when recording stopped. Paths are on the OBS computer.
+    public var recordFile = ""
+    public var recordSaved = ""
     public var hasRecording = false
     /// Tally by source: bit 0 program, bit 1 preview (keys and DSKs included).
     public var tally: [Int: UInt8] = [:]
@@ -417,6 +421,20 @@ public final class ATEMClient: ObservableObject {
     func obsLink(_ from: OBSLink, _ l: ATEMLink) {
         guard from === obs else { return }
         DispatchQueue.main.async { if self.link != l, !self.host.isEmpty { self.link = l } }
+    }
+
+    /// OBS only: ends the recording file and carries on in a new one, with no gap. `done`
+    /// gets nil when OBS did it, or what went wrong. On the main thread.
+    public func splitRecording(_ done: @escaping (String?) -> Void) {
+        queue.async {
+            guard let obs = self.obs else { DispatchQueue.main.async { done("The switcher isn't OBS.") }; return }
+            obs.split { err in DispatchQueue.main.async { done(err) } }
+        }
+    }
+
+    /// OBS only: a named chapter mark in the recording (Hybrid MP4 recordings only; ignored otherwise).
+    public func addChapter(_ name: String) {
+        queue.async { self.obs?.chapter(name) }
     }
 
     func obsUpdate(_ from: OBSLink, _ change: (inout ATEMState) -> Void) {
