@@ -43,7 +43,7 @@ enum SetupPage: String, CaseIterable, Identifiable {
     }
     var purpose: String {
         switch self {
-        case .switcher: return "Where the ATEM is, and which mix the operator runs."
+        case .switcher: return "Where the ATEM or OBS Studio is, and which mix the operator runs."
         case .sources: return "The tiles the operator can put on Next, left to right."
         case .keys: return "On and off buttons under Fade and Cut, such as lower thirds."
         case .cameras: return "The PTZ cameras, the switcher input each one feeds, and their saved shots."
@@ -54,7 +54,7 @@ enum SetupPage: String, CaseIterable, Identifiable {
     }
     var help: String? {
         switch self {
-        case .switcher: return nil
+        case .switcher: return "For an ATEM, type its IP address. For OBS Studio, type obs:// and the address of the computer running OBS, such as obs://192.168.1.50 (add :4455 if you changed OBS's port). In OBS, turn on Tools > WebSocket Server Settings > Enable WebSocket server, and put its password below. Each OBS scene becomes a source. Turn on Studio Mode in OBS to see Next in OBS too; without it Next is kept in this app and Cut or Fade puts it on Live. Fade to Black needs a scene named Black."
         case .sources: return "Keys 1 to 9 and 0 pick the tiles in this order. Leave the name blank to use the camera's name or the switcher's. Until any are added, the row shows every camera. For graphics or lyrics, choose the NDI source showing the same picture (in Churchfront Screens, add an NDI output to that screen) so the tile and the Next and Live monitors show it."
         case .keys: return "Upstream keys cut on and off; DSKs fade at their own rate. Choose an NDI preview with alpha (in Churchfront Screens, send the lower thirds screen to NDI with alpha) to see the key laid over the Next and Live pictures."
         case .cameras: return "Canon (HTTP) works with no camera settings, reports where the camera points, and shows the presets saved on the camera. Most other cameras speak VISCA over IP (UDP 52381); PTZOptics also takes VISCA over TCP (5678). Set the switcher input each camera is plugged into, so putting it on Next lets the operator move it. For the picture, RTSP works with PTZOptics, OBSBOT and most IP cameras with no license: the tiles use the small sub stream and the Next and Live monitors the full-size main stream."
@@ -104,9 +104,9 @@ struct SetupTab: View {
     // MARK: Switcher
 
     var switcher: some View {
-        Card(title: "ATEM switcher") {
+        Card(title: "Switcher") {
             labeled("Address") {
-                TextField("IP address", text: $host).textFieldStyle(CueFieldStyle()).frame(width: 200)
+                TextField("IP address, or obs://address", text: $host).textFieldStyle(CueFieldStyle()).frame(width: 200)
                     .onSubmit { store.update { $0.atemHost = host.trimmingCharacters(in: .whitespaces) } }
                 Button("Connect") { store.update { $0.atemHost = host.trimmingCharacters(in: .whitespaces) } }
                     .buttonStyle(CueButton(kind: .primary))
@@ -115,6 +115,9 @@ struct SetupTab: View {
             labeled("Model") {
                 Text(atem.state.product.isEmpty ? "Unknown until connected" : "\(atem.state.product), protocol \(atem.state.version)")
                     .font(.sans(13)).foregroundStyle(atem.state.product.isEmpty ? T.inkSubtle : T.ink)
+            }
+            if OBSProtocol.isOBS(host) {
+                labeled("OBS password") { OBSPasswordRow() }
             }
             if atem.state.meCount > 1 {
                 labeled("The operator runs") {
@@ -348,6 +351,36 @@ struct CameraLoginRow: View {
                 }
                 if let note { Text(note).font(.sans(12)).foregroundStyle(T.inkMuted) }
             }
+        }
+    }
+}
+
+/// The OBS WebSocket server password, typed here by a person and kept in this Mac's Keychain.
+/// Saving it connects to OBS again with the new one.
+struct OBSPasswordRow: View {
+    @EnvironmentObject var atem: ATEMClient
+    @State private var password = ""
+    @State private var saved = OBSLogin.isSaved
+    @State private var note: String?
+
+    var body: some View {
+        HStack(spacing: T.s2) {
+            SecureField(saved ? "Saved (type to replace)" : "WebSocket password", text: $password).textFieldStyle(CueFieldStyle()).frame(width: 200)
+            Button("Save") {
+                guard !password.isEmpty else { note = "Type the password from OBS's WebSocket Server Settings."; return }
+                if OBSLogin.save(password: password) {
+                    password = ""; saved = true; note = "Saved in the Keychain."
+                    atem.reconnect()
+                } else {
+                    note = "The Keychain didn't accept it. Try again."
+                }
+            }
+            .buttonStyle(CueButton(kind: .primary))
+            if saved {
+                Button("Remove") { OBSLogin.clear(); saved = false; password = ""; note = "Removed."; atem.reconnect() }
+                    .buttonStyle(CueButton(kind: .danger))
+            }
+            if let note { Text(note).font(.sans(12)).foregroundStyle(T.inkMuted) }
         }
     }
 }

@@ -1,7 +1,7 @@
 # Churchfront Video
 
-A simple ATEM control surface for church booths, with PTZ camera control and live
-camera previews. Part of the Churchfront App Suite (Churchfront Cues, Churchfront Screens,
+A simple switcher control surface for church booths, for a Blackmagic ATEM or OBS Studio,
+with PTZ camera control and live camera previews. Part of the Churchfront App Suite (Churchfront Cues, Churchfront Screens,
 Churchfront Lights, Churchfront Tracks). Native macOS 14+, SwiftUI.
 
 - `Sources/CueATEM`: the shared engine. `ATEM.swift` speaks the ATEM network
@@ -30,6 +30,49 @@ Build: `./build.sh` (or `./build.sh debug`) makes `Churchfront Video.app`. Insid
 executable is still `CueVideo` and the bundle ID is still `com.churchfront.cuevideo`, and
 the Swift package, targets and folders keep their CueVideo names, so existing setups,
 permissions and scripts keep working.
+
+## OBS Studio as the switcher
+
+This fork can run OBS Studio in place of an ATEM, for churches where OBS does the live
+stream and recording. Churchfront Video runs on a Mac next to the OBS computer (Windows or
+Mac) and talks to OBS over the network with obs-websocket 5, which is built into OBS Studio
+28 and later. Nothing is installed on the OBS computer and no other service is needed.
+
+Set it up:
+
+1. In OBS: Tools > WebSocket Server Settings > Enable WebSocket server. Note the port
+   (4455) and the password (Show Connect Info shows both).
+2. In Churchfront Video: Setup > Switcher > Address, type `obs://` and the OBS computer's
+   address, such as `obs://192.168.1.50` (add `:4455` only if you changed the port), and
+   press Connect. Type the password in the OBS password row and press Save. It's kept in
+   this Mac's Keychain, never in the setup file.
+3. Each OBS scene becomes a source. Add the ones volunteers use to Setup > Volunteer source
+   row, and set each camera's switcher input to the scene that shows it.
+
+What works:
+
+- **Next and Live.** Live is OBS's program scene. With Studio Mode on in OBS, Next is OBS's
+  preview scene, so both screens agree. With Studio Mode off, Next is kept in this app and
+  Cut or Fade puts it on Live; what was Live comes back to Next, as on a hardware panel.
+- **Cut and Fade** use OBS's Cut and Fade transitions (whatever they are named). OBS's
+  transition menu shows the one used last.
+- **Fade to Black** fades to a scene named `Black` (make an empty one), and pressing it again
+  fades back to what was Live.
+- **T-bar** (Engineer > Full switcher) moves OBS's T-bar in Studio Mode.
+- **Stream and Record** start and stop OBS's stream and recording, and show their state.
+- **Claude (MCP)** tools work the same way, so Claude can run OBS through this app.
+- Cameras, NDI and RTSP previews, auto tracking and stage scan are unchanged. Any NDI
+  source on the network, such as a phone running NDI HX Camera that OBS also takes in
+  through DistroAV, can be the picture for its scene's tile (needs NDI Tools on this Mac).
+
+Not with OBS: upstream keys, DSKs, aux outputs and macros (OBS has none of these over this
+connection), so those controls stay hidden.
+
+Scene numbers stay put: a scene keeps its number when scenes are moved or renamed in OBS,
+so tiles and cameras keep pointing at the right scene. New scenes take the next free number.
+
+Before using it in a service, run it side by side with the way OBS is switched today, and
+try every button against `Tools/fake_obs.py` (below) or a copy of OBS that isn't live.
 
 ## Runs in the background
 
@@ -149,6 +192,11 @@ VISCA cameras, then
 runs every command, prints the state after each, and writes screenshots. Self-tests
 never write to the setup file. Never run the self-test against a switcher that is
 live on a service.
+
+For OBS, `python3 Tools/fake_obs.py [port] [--password PASSWORD] [--studio]` starts a
+pretend OBS (obs-websocket 5) on 127.0.0.1 with seven scenes, including `Black`. Set the
+switcher address to `obs://127.0.0.1` (plus `:port` if not 4455). It prints every request.
+`swift test` also runs the OBS client against it (`Tests/CueATEMTests/OBSTests.swift`).
 
 Keys: 1 to 0 put that source-row tile on Next, Shift plus a number cuts it to Live,
 Space cuts, Return fades, arrows move the camera on Next.
