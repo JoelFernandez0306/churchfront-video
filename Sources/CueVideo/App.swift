@@ -1,4 +1,5 @@
 import SwiftUI
+import ServiceManagement
 import AppKit
 import CueATEM
 
@@ -36,6 +37,8 @@ final class Booth: ObservableObject {
         return ptz.cameras.first { $0.atemInput == next && !$0.host.isEmpty }
     }
     private var heldArrows: Set<UInt16> = []
+    /// The id of the volunteer's window, for opening it again from the menu bar item.
+    static let mainWindowID = "main"
     /// The title of the volunteer's window (the WindowGroup in CueVideoApp).
     static let mainWindowTitle = "Churchfront Video"
 
@@ -164,7 +167,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return .terminateLater
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    /// Closing the window leaves Churchfront Video running, still connected to the switcher
+    /// and listening for Claude and button panels. The menu bar item (and the Dock icon)
+    /// opens the window again; Quit in either menu stops it.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }
 
 @main
@@ -173,7 +179,7 @@ struct CueVideoApp: App {
     init() { Fonts.register() }
 
     var body: some Scene {
-        WindowGroup(Booth.mainWindowTitle) {
+        WindowGroup(Booth.mainWindowTitle, id: Booth.mainWindowID) {
             ContentView()
                 .booth()
                 .frame(minWidth: 1100, minHeight: 720)
@@ -181,6 +187,54 @@ struct CueVideoApp: App {
         .defaultSize(width: 1440, height: 900)
         .windowStyle(.hiddenTitleBar)
         .commands { BoothCommands() }
+
+        MenuBarExtra {
+            BackgroundMenu()
+        } label: {
+            Image(systemName: "video.fill")
+        }
+    }
+}
+
+/// The menu bar item, so Churchfront Video can be found and its window opened again while it
+/// runs with no window open.
+struct BackgroundMenu: View {
+    @Environment(\.openWindow) private var openWindow
+    @ObservedObject private var atem = Booth.shared.atem
+    @State private var atLogin = SMAppService.mainApp.status == .enabled
+
+    var body: some View {
+        Text(statusLine)
+        if atem.state.hasRecording { Text(atem.state.recording ? "Recording" : "Not recording") }
+        if atem.state.hasStreaming { Text(atem.state.streaming ? "Streaming" : "Not streaming") }
+        Divider()
+        Button("Open Churchfront Video") {
+            NSApp.activate(ignoringOtherApps: true)
+            if let w = NSApp.windows.first(where: { $0.title == Booth.mainWindowTitle }) {
+                w.makeKeyAndOrderFront(nil)
+            } else {
+                openWindow(id: Booth.mainWindowID)
+            }
+        }
+        Toggle("Open at Login", isOn: Binding(get: { atLogin }, set: { on in
+            do {
+                if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            } catch {
+                print("Open at login didn't change: \(error)")
+            }
+            atLogin = SMAppService.mainApp.status == .enabled
+        }))
+        Divider()
+        Button("Quit Churchfront Video") { NSApp.terminate(nil) }
+    }
+
+    private var statusLine: String {
+        switch atem.link {
+        case .idle: return "Switcher: not set up"
+        case .connecting: return "Switcher: connecting"
+        case .online: return atem.state.product.isEmpty ? "Switcher: connected" : "\(atem.state.product): connected"
+        case .offline: return "Switcher: not connected"
+        }
     }
 }
 

@@ -74,6 +74,14 @@ so tiles and cameras keep pointing at the right scene. New scenes take the next 
 Before using it in a service, run it side by side with the way OBS is switched today, and
 try every button against `Tools/fake_obs.py` (below) or a copy of OBS that isn't live.
 
+## Runs in the background
+
+Closing the window doesn't quit Churchfront Video. It keeps running, connected to the
+switcher (ATEM or OBS), the cameras, Claude and any button panels. A camera icon in the
+menu bar shows whether the switcher is connected, recording and streaming, and opens the
+window again (clicking the Dock icon does too). Turn on **Open at Login** in that menu so
+it starts with the Mac. To stop it, use Quit in that menu or press Command-Q.
+
 ## Sermon buttons (OBS)
 
 **Start sermon** and **End sermon** make the sermon its own recording file, so nobody has
