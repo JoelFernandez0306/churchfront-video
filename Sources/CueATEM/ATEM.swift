@@ -145,6 +145,9 @@ public final class ATEMClient: ObservableObject {
     private var timer: DispatchSourceTimer?
     private var s = ATEMState()
     private var lastPosition: [Int: Double] = [:]
+    /// Set when the switcher address is obs://..., so OBS Studio is the switcher (OBS.swift).
+    /// Only touched on `queue`.
+    private var obs: OBSLink?
 
     private enum Flag {
         static let ackRequest: UInt8 = 0x01, newSession: UInt8 = 0x02, retransmit: UInt8 = 0x04
@@ -160,7 +163,23 @@ public final class ATEMClient: ObservableObject {
         let h = host.trimmingCharacters(in: .whitespaces)
         self.host = h
         link = h.isEmpty ? .idle : .connecting
+        if let o = OBSProtocol.address(h) {
+            queue.async {
+                self.target = ""
+                self.timer?.cancel(); self.timer = nil
+                self.conn?.cancel(); self.conn = nil
+                self.connected = false; self.ready = false
+                self.s = ATEMState()
+                self.publish()
+                self.obs?.stop()
+                let link = OBSLink(client: self, queue: self.queue, host: o.host, port: o.port)
+                self.obs = link
+                link.start()
+            }
+            return
+        }
         queue.async {
+            self.obs?.stop(); self.obs = nil
             self.target = h
             self.port = port
             self.s = ATEMState()
@@ -180,6 +199,7 @@ public final class ATEMClient: ObservableObject {
         host = ""
         link = .idle
         queue.async {
+            self.obs?.stop(); self.obs = nil
             self.target = ""
             self.timer?.cancel(); self.timer = nil
             self.conn?.cancel(); self.conn = nil
@@ -382,6 +402,29 @@ public final class ATEMClient: ObservableObject {
         lastPosition[me] = 0
     }
 
+    /// Connects again to the same switcher, such as after its password changes.
+    public func reconnect() {
+        let h = host
+        guard !h.isEmpty else { return }
+        connect(h, port: queue.sync { self.port })
+    }
+
+    /// Whether the switcher address names OBS Studio rather than an ATEM.
+    public var isOBS: Bool { OBSProtocol.isOBS(host) }
+
+    // MARK: OBS (OBS.swift), called on `queue`
+
+    func obsLink(_ from: OBSLink, _ l: ATEMLink) {
+        guard from === obs else { return }
+        DispatchQueue.main.async { if self.link != l, !self.host.isEmpty { self.link = l } }
+    }
+
+    func obsUpdate(_ from: OBSLink, _ change: (inout ATEMState) -> Void) {
+        guard from === obs else { return }
+        change(&s)
+        publish()
+    }
+
     private func publish() {
         let snap = s
         DispatchQueue.main.async { if self.state != snap { self.state = snap } }
@@ -396,13 +439,13 @@ public final class ATEMClient: ObservableObject {
 
     private func send(_ name: String, _ data: [UInt8]) {
         queue.async {
-            let ok = self.connected && self.ready
+            let ok = self.obs.map { $0.perform(name, data, self.s) } ?? (self.connected && self.ready)
             let entry = ATEMLogEntry(time: Date(), command: name, data: data, sent: ok)
             DispatchQueue.main.async {
                 self.sentLog.append(entry)
                 if self.sentLog.count > 60 { self.sentLog.removeFirst(self.sentLog.count - 60) }
             }
-            guard ok else { return }
+            guard ok, self.obs == nil else { return }
             let commands = self.command(name, data)
             self.localID = (self.localID + 1) % 32768
             let len = 12 + commands.count
