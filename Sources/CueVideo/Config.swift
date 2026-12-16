@@ -163,10 +163,13 @@ struct CueConfig: Codable, Equatable {
     /// Changes to the follow-shot framing, by size: "shoulders", "waist", "full".
     var framing: [String: FramingRule] = [:]
     var trackTuning = TrackTuning()
+    /// Where this Mac sees OBS's recordings folder, such as a shared folder from the OBS PC
+    /// mounted at /Volumes/Videos. Used to join each service into one file after the sermon.
+    var recordingsFolder = ""
 
     init() {}
 
-    private enum Keys: String, CodingKey { case atemHost, me, sources, cameras, keys, trackSpeed, ptzSpeed, trackTilt, trackZoom, mixNames, pictures, screens, routes, framing, trackTuning }
+    private enum Keys: String, CodingKey { case atemHost, me, sources, cameras, keys, trackSpeed, ptzSpeed, trackTilt, trackZoom, mixNames, pictures, screens, routes, framing, trackTuning, recordingsFolder }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: Keys.self)
@@ -185,6 +188,7 @@ struct CueConfig: Codable, Equatable {
         routes = try c.decodeIfPresent([RouteButton].self, forKey: .routes) ?? []
         framing = try c.decodeIfPresent([String: FramingRule].self, forKey: .framing) ?? [:]
         trackTuning = try c.decodeIfPresent(TrackTuning.self, forKey: .trackTuning) ?? TrackTuning()
+        recordingsFolder = try c.decodeIfPresent(String.self, forKey: .recordingsFolder) ?? ""
     }
 }
 

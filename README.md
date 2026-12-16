@@ -105,6 +105,21 @@ content type `application/json`, and header `{"x-cuevideo-token": "<key>"}`, whe
 is the text in `~/Library/Application Support/CueVideo/control-token`. The app only accepts
 these from the same Mac.
 
+**Full service file.** When OBS stops recording after a sermon, the app joins the part
+before the sermon, the sermon and the part after into one file, `<date> Full service.mp4`,
+next to them. So each Sunday gives two recordings: the full service and the sermon alone.
+The three part files are kept. Joining copies the video and sound as they are, with no
+re-encoding, and uses only macOS's own video tools. It needs:
+
+- OBS's recordings folder shared from the OBS computer and connected on this Mac (in
+  Finder, Go > Connect to Server), then chosen in Setup > Switcher > Recordings folder
+  (`recordingsFolder` in the setup file).
+- OBS recording in MP4, Hybrid MP4 or MOV (Settings > Output > Recording Format), which
+  macOS can read. MKV can't be joined.
+
+If joining couldn't run (folder not connected, files still copying), `sermon_status` says why
+and `join_service` runs it again.
+
 Uploading the sermon to YouTube and the church app is the next step.
 
 ## Setup file

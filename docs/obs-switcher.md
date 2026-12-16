@@ -46,3 +46,17 @@ How to test:
 2. `python3 Tools/fake_obs.py --no-split`: Start sermon explains which OBS setting to turn on.
 3. From the command line, as Companion would:
    `curl -X POST http://127.0.0.1:9911/call -H "x-cuevideo-token: $(cat ~/Library/Application\ Support/CueVideo/control-token)" -d '{"name":"start_sermon"}'`
+
+## Full service file
+
+When the recording stops after a sermon, `SermonDesk.joinService` finds the file before the
+sermon (by name, same day), the sermon file and the file OBS saved at the stop, waits until
+they stop growing, and joins them with AVFoundation (`AVMutableComposition` and a
+passthrough export) into `<date> Full service.mp4` in the recordings folder. Code:
+`Sources/CueVideo/ServiceJoin.swift`. Tests: `Tests/CueVideoTests/ServiceJoinTests.swift`
+joins the three one-second clips in `Tests/Fixtures/recordings`.
+
+How to test by hand: copy the three clips from `Tests/Fixtures/recordings` to a folder,
+choose it as the recordings folder, and run the `join_service` tool after a sermon whose
+file is `2026-12-20 10-02-00.mp4`, or play a whole service against real OBS with its
+recordings folder shared to the Mac.

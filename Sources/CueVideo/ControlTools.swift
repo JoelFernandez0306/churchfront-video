@@ -57,6 +57,7 @@ enum ControlTools {
         tool("start_sermon", "Mark the start of the sermon (OBS only). Splits OBS's recording so the sermon starts its own file, starting the recording first if needed. Uses the title and preacher set with set_sermon_details. Meant for a Start sermon button on a button panel."),
         tool("end_sermon", "Mark the end of the sermon (OBS only). Splits OBS's recording again, so the sermon's file is finished and saved in the sermon list."),
         tool("set_sermon_details", "Set the title and preacher for the next sermon, before the service.", ["title": str("Sermon title."), "preacher": str("Who is preaching.")]),
+        tool("join_service", "Join the last service's recording files (before the sermon, the sermon, after) into one full-service file in the recordings folder, keeping the sermon's own file. Runs by itself when the recording stops after a sermon; use this to run it again."),
         tool("sermon_status", "The next sermon's title and preacher, the sermon being recorded (if any), and recent sermons with their files on the OBS computer."),
         tool("set_streaming", "Start or stop the switcher's stream.", ["on": bool("true to stream.")], required: ["on"]),
 
@@ -160,7 +161,7 @@ enum ControlTools {
         case "update_config":
             guard let patch = a["config"] as? [String: Any] else { throw fail("Give config as an object.") }
             var obj = try configObject()
-            for (k, v) in patch where ["atemHost", "me", "sources", "keys", "cameras", "trackSpeed", "ptzSpeed", "framing", "trackTuning", "trackTilt", "trackZoom", "mixNames", "pictures", "screens", "routes"].contains(k) { obj[k] = v }
+            for (k, v) in patch where ["atemHost", "me", "sources", "keys", "cameras", "trackSpeed", "ptzSpeed", "framing", "trackTuning", "trackTilt", "trackZoom", "mixNames", "pictures", "screens", "routes", "recordingsFolder"].contains(k) { obj[k] = v }
             let data = try JSONSerialization.data(withJSONObject: obj)
             let c: CueConfig
             do { c = try JSONDecoder().decode(CueConfig.self, from: data) } catch { throw fail("That config doesn't fit the format: \(error)") }
@@ -210,6 +211,8 @@ enum ControlTools {
             if let p = a["preacher"] as? String { desk.preacher = String(p.prefix(100)) }
             done(ok("Sermon details saved", desk.status()))
         case "sermon_status": done(SermonDesk.shared.status())
+        case "join_service":
+            SermonDesk.shared.joinService { err in done(err.map { ["error": $0] as [String: Any] } ?? ok("Full service joined", SermonDesk.shared.status())) }
         case "set_streaming":
             guard s.hasStreaming else { throw fail("This switcher doesn't stream.") }
             guard let on = a["on"] as? Bool else { throw fail("Give on as true (stream) or false (stop). Nothing was changed.") }
