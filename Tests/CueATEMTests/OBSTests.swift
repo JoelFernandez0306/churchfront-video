@@ -159,6 +159,46 @@ final class OBSTests: XCTestCase {
         XCTAssertEqual(atem.state.preview[0], Scene.center)
     }
 
+    /// Start sermon and End sermon split the recording; OBS names each new file.
+    func testSplitRecording() throws {
+        let (_, port) = try fakeOBS([])
+        let atem = ATEMClient()
+        atem.connect("obs://127.0.0.1:\(port)")
+        addTeardownBlock { atem.disconnect() }
+        wait(5) { atem.link == .online && !atem.state.inputs.isEmpty }
+
+        var answer: String?? = .none
+        atem.splitRecording { answer = .some($0) }
+        wait(3) { answer != nil }
+        XCTAssertEqual(answer, .some("OBS isn't recording."))
+
+        atem.setRecording(true)
+        wait(3) { atem.state.recording }
+        answer = .none
+        atem.splitRecording { answer = .some($0) }
+        wait(3) { answer != nil && !atem.state.recordFile.isEmpty }
+        XCTAssertEqual(answer, .some(nil))
+        XCTAssertTrue(atem.state.recordFile.hasSuffix("10-02-00.mp4"), atem.state.recordFile)
+
+        atem.setRecording(false)
+        wait(3) { !atem.state.recording }
+        XCTAssertTrue(atem.state.recordSaved.hasSuffix("10-02-00.mp4"), atem.state.recordSaved)
+    }
+
+    func testSplitTurnedOffInOBSSaysWhatToChange() throws {
+        let (_, port) = try fakeOBS(["--no-split"])
+        let atem = ATEMClient()
+        atem.connect("obs://127.0.0.1:\(port)")
+        addTeardownBlock { atem.disconnect() }
+        wait(5) { atem.link == .online && !atem.state.inputs.isEmpty }
+        atem.setRecording(true)
+        wait(3) { atem.state.recording }
+        var answer: String?? = .none
+        atem.splitRecording { answer = .some($0) }
+        wait(3) { answer != nil }
+        XCTAssertTrue((answer ?? nil)?.contains("Automatic File Splitting") ?? false, "\(String(describing: answer))")
+    }
+
     func testWrongPasswordSaysSo() throws {
         let (_, port) = try fakeOBS(["--password", "right"])
         OBSLogin.testPassword = "wrong"

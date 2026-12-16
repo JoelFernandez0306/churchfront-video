@@ -74,6 +74,31 @@ so tiles and cameras keep pointing at the right scene. New scenes take the next 
 Before using it in a service, run it side by side with the way OBS is switched today, and
 try every button against `Tools/fake_obs.py` (below) or a copy of OBS that isn't live.
 
+## Sermon buttons (OBS)
+
+**Start sermon** and **End sermon** make the sermon its own recording file, so nobody has
+to cut it by hand. Start sermon tells OBS to end the current recording file and carry on
+in a new one with no gap (and starts the recording first if it isn't running). End sermon
+does it again. The file in between is the sermon. Each sermon is listed with its title,
+preacher, times and file in `~/Library/Application Support/CueVideo/sermons.json`. A
+chapter mark is also added when OBS records Hybrid MP4.
+
+In OBS (30.2 or later): Settings > Output, Output Mode **Advanced**, Recording tab, turn on
+**Automatic File Splitting** and choose to split manually. Without it, Start sermon says so.
+
+Before the service, type the title and preacher in the **Sermon** button at the top of the
+window (it shows when OBS is the switcher). The same button starts and ends the sermon.
+Claude can use `set_sermon_details`, `start_sermon`, `end_sermon` and `sermon_status`.
+
+**Bitfocus Companion buttons**, when Companion runs on the same Mac as Churchfront Video:
+add the Generic HTTP connection, then on each button a POST action to
+`http://127.0.0.1:9911/call` with body `{"name": "start_sermon"}` (or `end_sermon`),
+content type `application/json`, and header `{"x-cuevideo-token": "<key>"}`, where the key
+is the text in `~/Library/Application Support/CueVideo/control-token`. The app only accepts
+these from the same Mac.
+
+Uploading the sermon to YouTube and the church app is the next step.
+
 ## Setup file
 
 Everything set up in the app is saved as plain JSON in
