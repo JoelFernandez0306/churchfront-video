@@ -1,11 +1,11 @@
-# Churchfront Video 0.1.3: RTSP camera pictures
+# Custom Tools Video 0.1.3: RTSP camera pictures
 
-Churchfront Video can now show a camera's live picture over RTSP. That's the way in for River Run's PTZOptics cameras, whose NDI|HX licenses are inactive (NDI stopped selling camera upgrades on Dec 31, 2025). RTSP needs no license and nothing extra installed.
+Custom Tools Video can now show a camera's live picture over RTSP. That's the way in for River Run's PTZOptics cameras, whose NDI|HX licenses are inactive (NDI stopped selling camera upgrades on Dec 31, 2025). RTSP needs no license and nothing extra installed.
 
 ## What changed
 
 - **A picture source for each camera.** Setup, Cameras now has a Picture row under each camera: None, NDI or RTSP (and Canon preview for Canon cameras). Cameras set up before this release keep working exactly as they did.
-- **RTSP, built in.** Churchfront Video speaks RTSP itself and decodes H.264 and H.265 on the Mac's hardware decoder (VideoToolbox). There is no FFmpeg or VLC inside, so nothing extra to bundle, sign or license.
+- **RTSP, built in.** Custom Tools Video speaks RTSP itself and decodes H.264 and H.265 on the Mac's hardware decoder (VideoToolbox). There is no FFmpeg or VLC inside, so nothing extra to bundle, sign or license.
 - **Main and sub streams.** Each RTSP camera has a main and a sub address, defaulting to `rtsp://<camera ip>:554/1` and `/2`, and both can be edited. Tiles, auto tracking and snapshots use the sub stream. The Next and Live monitors use the main stream. Either can be switched per camera.
 - **Low latency.** Video comes over the RTSP connection itself (TCP), with no buffering. Each picture goes to the decoder the moment its last packet arrives and shows on the next screen refresh. Decoding takes 4 to 7 ms a picture.
 - **Reconnects on its own.** After a dropped cable or a camera reboot, the tile shows Offline with the reason, then retries after 2 seconds, backing off to 10. Other tiles keep running. A broken stream can't freeze the window.

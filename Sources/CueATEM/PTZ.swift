@@ -30,7 +30,7 @@ public enum VISCAProtocol: String, Codable, CaseIterable, Identifiable {
     public var canStorePresets: Bool { self != .canonXC }
 }
 
-/// Where Churchfront Video gets a camera's live picture.
+/// Where Custom Tools Video gets a camera's live picture.
 public enum CameraVideoSource: String, Codable, CaseIterable, Identifiable {
     /// No picture from this camera.
     case off

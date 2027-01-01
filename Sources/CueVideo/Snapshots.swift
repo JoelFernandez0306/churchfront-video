@@ -33,7 +33,7 @@ enum Snapshots {
             if !isCanon {
                 DispatchQueue.main.async {
                     guard let picture = CameraPicture.of(c) else {
-                        results[i] = Result(info: ["camera": c.name, "error": "\(c.name) has no picture in Churchfront Video. Set its picture (RTSP or NDI) in Setup, Cameras."])
+                        results[i] = Result(info: ["camera": c.name, "error": "\(c.name) has no picture in Custom Tools Video. Set its picture (RTSP or NDI) in Setup, Cameras."])
                         group.leave(); return
                     }
                     picture.retain()

@@ -2,7 +2,7 @@ import SwiftUI
 import AppKit
 import CueDesign
 
-/// Churchfront Signal tokens, from CueKit's CueDesign so CueVideo matches the other Cue apps
+/// Signal tokens, from CueKit's CueDesign so CueVideo matches the other Cue apps
 /// and picks up changes to the design system with them. `T` is the short name the views use.
 enum T {
     static func hex(_ v: UInt32) -> Color { SignalColor.solid(v) }

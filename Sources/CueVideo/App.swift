@@ -40,7 +40,7 @@ final class Booth: ObservableObject {
     /// The id of the volunteer's window, for opening it again from the menu bar item.
     static let mainWindowID = "main"
     /// The title of the volunteer's window (the WindowGroup in CueVideoApp).
-    static let mainWindowTitle = "Churchfront Video"
+    static let mainWindowTitle = "Custom Tools Video"
 
     /// Lets go of any arrow keys being held and stops that camera. Used when the key release
     /// may never reach CueVideo: another window or another app came to the front.
@@ -167,7 +167,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return .terminateLater
     }
 
-    /// Closing the window leaves Churchfront Video running, still connected to the switcher
+    /// Closing the window leaves Custom Tools Video running, still connected to the switcher
     /// and listening for Claude and button panels. The menu bar item (and the Dock icon)
     /// opens the window again; Quit in either menu stops it.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
@@ -196,7 +196,7 @@ struct CueVideoApp: App {
     }
 }
 
-/// The menu bar item, so Churchfront Video can be found and its window opened again while it
+/// The menu bar item, so Custom Tools Video can be found and its window opened again while it
 /// runs with no window open.
 struct BackgroundMenu: View {
     @Environment(\.openWindow) private var openWindow
@@ -208,7 +208,7 @@ struct BackgroundMenu: View {
         if atem.state.hasRecording { Text(atem.state.recording ? "Recording" : "Not recording") }
         if atem.state.hasStreaming { Text(atem.state.streaming ? "Streaming" : "Not streaming") }
         Divider()
-        Button("Open Churchfront Video") {
+        Button("Open Custom Tools Video") {
             NSApp.activate(ignoringOtherApps: true)
             if let w = NSApp.windows.first(where: { $0.title == Booth.mainWindowTitle }) {
                 w.makeKeyAndOrderFront(nil)
@@ -225,7 +225,7 @@ struct BackgroundMenu: View {
             atLogin = SMAppService.mainApp.status == .enabled
         }))
         Divider()
-        Button("Quit Churchfront Video") { NSApp.terminate(nil) }
+        Button("Quit Custom Tools Video") { NSApp.terminate(nil) }
     }
 
     private var statusLine: String {
