@@ -59,13 +59,13 @@ jobs:
           grep -q 'requiredLocalEndpoint = NWEndpoint.hostPort(host: "127.0.0.1"' "$allowed" \
             || { echo "::error::ControlServer no longer binds to 127.0.0.1 only."; exit 1; }
           echo "Only the control server listens, on 127.0.0.1."
-      - name: Dependencies come from Churchfront
+      - name: Dependencies come from the allowed source
         # Package.resolved is the full list of outside code built into the app.
         run: |
           set -euo pipefail
           others=$(grep -oE '"location" : "[^"]+"' Package.resolved | grep -v 'github.com/Churchfront/' || true)
           if [ -n "$others" ]; then
-            echo "::error::A package from outside Churchfront was added. Name it and why in the PR's Security section, then add it to this check's allow list."
+            echo "::error::A package from a new source was added. Name it and why in the PR's Security section, then add it to this check's allow list."
             printf '%s\n' "$others"; exit 1
           fi
-          echo "All packages are Churchfront's own."
+          echo "All packages come from the allowed source."

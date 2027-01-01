@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A pretend OBS Studio WebSocket server (obs-websocket 5), for testing Churchfront Video
+"""A pretend OBS Studio WebSocket server (obs-websocket 5), for testing Custom Tools Video
 with OBS as the switcher, with no OBS installed.
 
     python3 Tools/fake_obs.py [port] [--password PASSWORD] [--studio] [--no-split] [--host ADDRESS]

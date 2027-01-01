@@ -8,7 +8,7 @@ import Combine
 import CueATEM
 
 // Live pictures from cameras over RTSP (PTZOptics, OBSBOT and most IP cameras), with no
-// license and nothing to install. Churchfront Video speaks RTSP itself, asks for the video
+// license and nothing to install. Custom Tools Video speaks RTSP itself, asks for the video
 // over the same TCP connection (no lost packets, nothing for firewalls to block), unpacks the
 // H.264 or H.265 from RTP and hands each picture straight to the Mac's hardware decoder
 // (VideoToolbox). There is no buffering anywhere: a picture is decoded the moment its last
@@ -400,7 +400,7 @@ final class RTSPSession {
 
     private func message(_ method: String, _ uri: String, _ extra: String) -> String {
         cseq += 1
-        var m = "\(method) \(uri) RTSP/1.0\r\nCSeq: \(cseq)\r\nUser-Agent: Churchfront Video\r\n"
+        var m = "\(method) \(uri) RTSP/1.0\r\nCSeq: \(cseq)\r\nUser-Agent: Custom Tools Video\r\n"
         if let sessionID, method != "OPTIONS" || step == .playing { m += "Session: \(sessionID)\r\n" }
         if let auth, let target, let h = auth.header(method: method, uri: uri, target: target) { m += "Authorization: \(h)\r\n" }
         return m + extra + "\r\n"

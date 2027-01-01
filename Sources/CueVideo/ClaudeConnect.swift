@@ -1,15 +1,15 @@
 import Foundation
 import AppKit
 
-/// Adds Churchfront Video to the Claude desktop app, so a church's Claude can set it up and
+/// Adds Custom Tools Video to the Claude desktop app, so a church's Claude can set it up and
 /// run it (through cuevideo-mcp, inside this app). One button in Setup > AI assistant.
 ///
 /// Claude Desktop reads its local connectors from
 /// ~/Library/Application Support/Claude/claude_desktop_config.json, under "mcpServers".
-/// We add or update one entry, "churchfront-video", and leave everything else in the file
+/// We add or update one entry, "custom-tools-video", and leave everything else in the file
 /// as it was. The first time we change an existing file, a copy is kept beside it.
 enum ClaudeConnect {
-    static let serverName = "churchfront-video"
+    static let serverName = "custom-tools-video"
 
     enum State: Equatable {
         case noClaude          // Claude Desktop isn't installed
@@ -52,11 +52,11 @@ enum ClaudeConnect {
         return obj
     }
 
-    /// Adds (or points at this copy) the churchfront-video entry. Returns an error message,
+    /// Adds (or points at this copy) the custom-tools-video entry. Returns an error message,
     /// or nil when it worked.
     @discardableResult
     static func connect() -> String? {
-        if runningFromTemporaryPlace { return "Move Churchfront Video to your Applications folder and open it from there first." }
+        if runningFromTemporaryPlace { return "Move Custom Tools Video to your Applications folder and open it from there first." }
         let fm = FileManager.default
         let exists = fm.fileExists(atPath: configURL.path)
         var config: [String: Any] = [:]
@@ -68,7 +68,7 @@ enum ClaudeConnect {
                 }
                 config = obj
             }
-            let backup = configURL.deletingLastPathComponent().appendingPathComponent("claude_desktop_config.before-churchfront-video.json")
+            let backup = configURL.deletingLastPathComponent().appendingPathComponent("claude_desktop_config.before-custom-tools-video.json")
             if !fm.fileExists(atPath: backup.path) { try? fm.copyItem(at: configURL, to: backup) }
         }
         var servers = config["mcpServers"] as? [String: Any] ?? [:]
@@ -84,7 +84,7 @@ enum ClaudeConnect {
         return state() == .connected ? nil : "Saved, but Claude's settings didn't read back as expected."
     }
 
-    /// Takes the churchfront-video entry out again, leaving the rest of the file alone.
+    /// Takes the custom-tools-video entry out again, leaving the rest of the file alone.
     @discardableResult
     static func disconnect() -> String? {
         var config = readConfig()
@@ -99,5 +99,5 @@ enum ClaudeConnect {
     }
 
     /// What to say to Claude after connecting.
-    static let firstPrompt = "Help me set up Churchfront Video for our church. Find our ATEM switcher and PTZ cameras on the network, check with me which camera is which, and set them up."
+    static let firstPrompt = "Help me set up Custom Tools Video for our church. Find our ATEM switcher and PTZ cameras on the network, check with me which camera is which, and set them up."
 }

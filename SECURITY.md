@@ -1,13 +1,13 @@
 # Security
 
-Churchfront Video runs on the production Mac in a church's booth, on the same network as its
+Custom Tools Video runs on the production Mac in a church's booth, on the same network as its
 switcher and cameras. This page says what the app exposes, how changes are checked before they
 ship, and how to tell us about a problem.
 
 ## Reporting a problem
 
 Please don't open a public issue for a security problem. Use **Report a vulnerability** on this
-repository's **Security** tab, which reaches Churchfront privately. Tell us what you found, how to
+repository's **Security** tab, which reaches Innovation Church privately. Tell us what you found, how to
 reproduce it, and which version you were running. We'll reply, fix it, and credit you in the
 release notes if you'd like.
 
@@ -36,7 +36,7 @@ Every pull request into `main` must pass these checks before it can merge:
 | Check | What it does |
 | --- | --- |
 | **Code** | Builds the app and runs the tests on macOS. |
-| **Security** | Scans the PR's commits for passwords and keys (gitleaks); fails if anything new listens on the network outside the reviewed control server, or if that server stops binding to 127.0.0.1; fails if a package from outside Churchfront is added. |
+| **Security** | Scans the PR's commits for passwords and keys (gitleaks); fails if anything new listens on the network outside the reviewed control server, or if that server stops binding to 127.0.0.1; fails if a package from outside the app's one allowed source is added. |
 | **Security section** | The PR description's Security checklist is filled in, every line ticked or marked n/a with a reason. |
 
 Some of this code is written with AI assistance. AI-written code gets the same checks and a

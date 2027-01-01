@@ -12,7 +12,7 @@ let package = Package(
         .library(name: "CueATEM", targets: ["CueATEM"]),
     ],
     dependencies: [
-        // Churchfront Kit (formerly CueKit), shared with the other suite apps: the Signal design tokens and Figtree.
+        // An open source package (Apache 2.0) this app is built on: the Signal design tokens and Figtree.
         .package(url: "https://github.com/Churchfront/churchfront-kit.git", from: "0.2.1"),
     ],
     targets: [

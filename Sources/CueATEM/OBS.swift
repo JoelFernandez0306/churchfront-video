@@ -3,7 +3,7 @@ import CryptoKit
 
 // OBS Studio as the switcher, over obs-websocket 5 (built into OBS Studio 28 and later,
 // Tools > WebSocket Server Settings, port 4455). Set the switcher address to
-// obs://<address of the OBS computer> and Churchfront Video runs OBS the way it runs an ATEM:
+// obs://<address of the OBS computer> and Custom Tools Video runs OBS the way it runs an ATEM:
 // each OBS scene is a source, Next is OBS's preview scene (studio mode) and Live its
 // program scene. Cut, Fade, Fade to Black, the T-bar, streaming and recording work.
 // OBS has no keys, DSKs, aux outputs or macros, so those controls stay hidden.

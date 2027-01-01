@@ -1,6 +1,6 @@
 # OBS Studio as the switcher
 
-What was built: Churchfront Video can use OBS Studio as its switcher in place of a Blackmagic
+What was built: Custom Tools Video can use OBS Studio as its switcher in place of a Blackmagic
 ATEM, over obs-websocket 5 (built into OBS Studio 28 and later). Setup and what works are in
 the README under "OBS Studio as the switcher".
 
